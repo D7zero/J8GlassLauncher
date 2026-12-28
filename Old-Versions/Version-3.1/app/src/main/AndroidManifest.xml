@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR"/>
+    <uses-permission android:name="android.permission.SET_WALLPAPER"/>
+    <application android:label="J8 Glass Launcher" android:allowBackup="false">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+            android:stateNotNeeded="true" android:windowSoftInputMode="stateHidden|adjustPan" android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.DeviceDefault.Wallpaper.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.HOME"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".clock.ClockSettingsActivity" android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/>
+        <activity android:name=".folder.FolderActivity" android:exported="false" android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/>
+        <activity android:name=".icons.IconActivity" android:exported="false" android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/>
+        <activity android:name=".folder.AppLibraryActivity" android:exported="false" android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.DeviceDefault.Wallpaper.NoTitleBar"/>
+        <activity android:name=".BackupActivity" android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/>
+        <service android:name=".MusicAccess" android:exported="false" android:label="J8 Glass music player"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+        </service>
+    </application>
+</manifest>
