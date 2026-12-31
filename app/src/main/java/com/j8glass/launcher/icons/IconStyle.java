@@ -28,7 +28,7 @@ public final class IconStyle {
         String key = app + o + file.lastModified() + label;
         Bitmap out = CACHE.get(key);
         if (out != null) return out;
-        int s = 144, style = o.optInt("style"), tint = o.optInt("tint");
+        int s = 192, style = o.optInt("style"), tint = o.optInt("tint");
         Drawable d = null;
         if (o.optBoolean("custom") && file.exists()) d = new BitmapDrawable(c.getResources(), BitmapFactory.decodeFile(file.getPath()));
         else try { d = c.getPackageManager().getActivityIcon(ComponentName.unflattenFromString(app)); }

@@ -1,129 +1,70 @@
 package com.j8glass.launcher;
 
 import android.app.Activity;
-import android.content.Intent;
-import android.content.SharedPreferences;
+import android.content.*;
 import android.os.Bundle;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.Toast;
+import android.widget.*;
+import java.io.*;
+import java.util.*;
+import org.json.*;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.Map;
-import java.util.Set;
-
-/** Versioned JSON backup. Restore merges known values and never clears unrelated preferences. */
+/** Saves and restores launcher settings to a file the user picks. No permission needed. */
 public class BackupActivity extends Activity {
-    private static final int CREATE_BACKUP = 41;
-    private static final int RESTORE_BACKUP = 42;
-    private static final int BACKUP_SCHEMA = 2;
-    private static final String[] FILES = {"clock", "folders", "icons", "home", "launcher_state"};
+    private static final String[] FILES = {"clock", "folders", "icons", "home"};
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(20), dp(20), dp(20));
         root.setFitsSystemWindows(true);
         Button save = new Button(this), load = new Button(this);
         save.setText("Back up settings");
         load.setText("Restore settings");
         save.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
-                .putExtra(Intent.EXTRA_TITLE, "j8glass-backup.json"), CREATE_BACKUP));
+                .putExtra(Intent.EXTRA_TITLE, "j8glass-backup.json"), 1));
         load.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), RESTORE_BACKUP));
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 2));
         root.addView(save);
         root.addView(load);
         setContentView(root);
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
-        super.onActivityResult(code, result, data);
-        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (result != RESULT_OK || data == null) return;
         try {
-            if (code == CREATE_BACKUP) {
-                JSONObject document = createBackup();
+            if (code == 1) {
+                JSONObject all = new JSONObject();
+                for (String name : FILES) {
+                    JSONObject o = new JSONObject();
+                    for (Map.Entry<String, ?> e : getSharedPreferences(name, 0).getAll().entrySet()) o.put(e.getKey(), e.getValue());
+                    all.put(name, o);
+                }
                 try (OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
-                    if (out == null) throw new java.io.IOException("Cannot open destination");
-                    out.write(document.toString(2).getBytes(StandardCharsets.UTF_8));
-                    out.flush();
+                    out.write(all.toString().getBytes("UTF-8"));
                 }
-                toast("Backup saved");
-            } else if (code == RESTORE_BACKUP) {
-                JSONObject document;
-                try (InputStream in = getContentResolver().openInputStream(data.getData())) {
-                    if (in == null) throw new java.io.IOException("Cannot open backup");
-                    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-                    byte[] buffer = new byte[8192];
-                    int n;
-                    while ((n = in.read(buffer)) != -1) bytes.write(buffer, 0, n);
-                    document = new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
+            } else {
+                JSONObject all;
+                try (Scanner in = new Scanner(getContentResolver().openInputStream(data.getData()), "UTF-8")) {
+                    all = new JSONObject(in.useDelimiter("\\A").next());
                 }
-                restore(document);
-                toast("Settings restored");
-            }
-        } catch (Exception e) {
-            toast("Backup failed: " + (e.getMessage() == null ? "invalid file" : e.getMessage()));
-        }
-    }
-
-    private JSONObject createBackup() throws JSONException {
-        JSONObject root = new JSONObject();
-        root.put("format", "J8GlassLauncher");
-        root.put("schema", BACKUP_SCHEMA);
-        JSONObject prefs = new JSONObject();
-        for (String name : FILES) {
-            JSONObject values = new JSONObject();
-            for (Map.Entry<String, ?> entry : getSharedPreferences(name, MODE_PRIVATE).getAll().entrySet()) {
-                Object value = entry.getValue();
-                if (value instanceof Set) value = new JSONArray((Set<?>) value);
-                values.put(entry.getKey(), value);
-            }
-            prefs.put(name, values);
-        }
-        root.put("preferences", prefs);
-        return root;
-    }
-
-    private void restore(JSONObject root) throws JSONException {
-        if (!"J8GlassLauncher".equals(root.optString("format"))) {
-            // Accept the older unwrapped JSON format generated by version 3.1.
-            if (!root.has("clock") || !root.has("home")) throw new JSONException("Not a J8 Glass backup");
-        }
-        JSONObject prefs = root.optJSONObject("preferences");
-        if (prefs == null) prefs = root;
-        for (String name : FILES) {
-            JSONObject values = prefs.optJSONObject(name);
-            if (values == null) continue;
-            SharedPreferences.Editor edit = getSharedPreferences(name, MODE_PRIVATE).edit();
-            java.util.Iterator<String> keys = values.keys();
-            while (keys.hasNext()) {
-                String key = keys.next();
-                Object value = values.get(key);
-                if (value instanceof Boolean) edit.putBoolean(key, (Boolean) value);
-                else if (value instanceof Integer) edit.putInt(key, (Integer) value);
-                else if (value instanceof Long) edit.putLong(key, (Long) value);
-                else if (value instanceof Number) edit.putFloat(key, ((Number) value).floatValue());
-                else if (value instanceof String) edit.putString(key, (String) value);
-                else if (value instanceof JSONArray) {
-                    JSONArray a = (JSONArray) value;
-                    java.util.HashSet<String> set = new java.util.HashSet<>();
-                    for (int i = 0; i < a.length(); i++) set.add(a.optString(i));
-                    edit.putStringSet(key, set);
+                for (String name : FILES) all.getJSONObject(name);
+                for (String name : FILES) {
+                    JSONObject o = all.getJSONObject(name);
+                    SharedPreferences.Editor edit = getSharedPreferences(name, 0).edit().clear();
+                    for (Iterator<String> keys = o.keys(); keys.hasNext(); ) {
+                        String k = keys.next();
+                        Object v = o.get(k);
+                        if (v instanceof Boolean) edit.putBoolean(k, (Boolean) v);
+                        else if (v instanceof Integer) edit.putInt(k, (Integer) v);
+                        else if (v instanceof String) edit.putString(k, (String) v);
+                    }
+                    edit.apply();
                 }
             }
-            edit.apply();
+            Toast.makeText(this, code == 1 ? "Backup saved" : "Settings restored", Toast.LENGTH_SHORT).show();
+        } catch (IOException | JSONException | RuntimeException e) {
+            Toast.makeText(this, "That didn't work. Check the file.", Toast.LENGTH_LONG).show();
         }
     }
-
-    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + .5f); }
-    private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_LONG).show(); }
 }

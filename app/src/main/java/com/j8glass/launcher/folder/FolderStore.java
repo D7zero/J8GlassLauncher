@@ -9,13 +9,9 @@ final class FolderStore {
     JSONArray all;
     FolderStore(Context c) {
         p = c.getSharedPreferences("folders", Context.MODE_PRIVATE);
-        String stored = p.getString("v2", null);
-        if (stored == null) stored = p.getString("v1", "[]");
-        try { all = new JSONArray(stored); } catch (JSONException e) { all = new JSONArray(); }
-        // v2 is a compatible copy; old installs retain their original v1 value.
-        if (!p.contains("v2")) save();
+        try { all = new JSONArray(p.getString("v1", "[]")); } catch (JSONException e) { all = new JSONArray(); }
     }
-    void save() { p.edit().putString("v2", all.toString()).putInt("schema", 2).apply(); }
+    void save() { p.edit().putString("v1", all.toString()).apply(); }
     void set(JSONObject f, String key, Object value) {
         try { f.put(key, value); } catch (JSONException e) { throw new IllegalStateException(e); }
         save();
